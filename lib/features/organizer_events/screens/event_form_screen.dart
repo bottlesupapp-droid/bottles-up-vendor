@@ -6,9 +6,11 @@ import 'package:ionicons/ionicons.dart';
 import '../../../core/utils/date_time_picker.dart';
 import '../../owner/widgets/photo_field.dart';
 import '../../owner/widgets/setup_common.dart' show ProblemsBox;
+import '../logic/event_content_rules.dart';
 import '../logic/organizer_events_rules.dart';
 import '../providers/organizer_events_providers.dart';
 import '../services/organizer_events_service.dart';
+import '../widgets/event_content_fields.dart';
 
 /// Create or change a draft. Pops true once it is saved. Each problem is said before anything is sent; a refusal from the database
 /// is shown here, in the form, so nothing typed is lost. The cover photo is uploaded as soon as it is chosen and saved with the draft.
@@ -37,6 +39,8 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
   late DateTime? _starts = _initial.starts;
   late DateTime? _ends = _initial.ends;
   late String _cover = _initial.coverImageUrl;
+  late EventContent _content = _initial.content;
+  bool _uploadingMore = false;
   List<String> _problems = const [];
   bool _saving = false;
   bool _uploading = false;
@@ -59,6 +63,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
         category: _category.text,
         capacity: _capacity.text,
         coverImageUrl: _cover,
+        content: _content,
       );
 
   Future<void> _pick(bool start) async {
@@ -72,7 +77,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
   Future<void> _save() async {
     if (_saving) return;
     setState(() => _saving = true);
-    final result = await submitEventForm(_form, widget.orgId, widget.event?.eventId, ref.read(organizerEventsServiceProvider));
+    final result = await submitEventForm(_form, widget.orgId, widget.event?.eventId, ref.read(organizerEventsServiceProvider), sendEmptyContent: widget.event?.hasContent ?? false);
     if (!mounted) return;
     if (result.ok) {
       Navigator.of(context).pop(true);
@@ -141,10 +146,19 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
             onChanged: (url) => setState(() => _cover = url),
             onBusyChanged: (busy) => setState(() => _uploading = busy),
           ),
+          const SizedBox(height: 24),
+          EventContentFields(
+            orgId: widget.orgId,
+            initial: _initial.content,
+            onChanged: (c) => _content = c,
+            onBusyChanged: (busy) {
+              if (mounted) setState(() => _uploadingMore = busy);
+            },
+          ),
           const SizedBox(height: 16),
           ProblemsBox(problems: _problems),
           const SizedBox(height: 12),
-          FilledButton(key: const Key('save-event'), onPressed: _saving || _uploading ? null : _save, child: Text(_saving ? 'Saving…' : (widget.event == null ? 'Create draft' : 'Save draft'))),
+          FilledButton(key: const Key('save-event'), onPressed: _saving || _uploading || _uploadingMore ? null : _save, child: Text(_saving ? 'Saving…' : (widget.event == null ? 'Create draft' : 'Save draft'))),
         ],
       ),
     );
