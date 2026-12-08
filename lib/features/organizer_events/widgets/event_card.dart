@@ -82,7 +82,7 @@ class EventCard extends StatelessWidget {
               value: event.guestList,
               onChanged: onGuestList,
               title: const Text("Who's going"),
-              subtitle: const Text('Ticket holders can see each other, once profiles are open in the BottlesUp app.'),
+              subtitle: const Text('Ticket holders can see who chose to be shown, once profiles are open in the BottlesUp app.'),
             ),
           if (event.isLive && onCopyLink != null)
             Align(
