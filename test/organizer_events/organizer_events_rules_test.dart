@@ -220,12 +220,14 @@ void main() {
   // rules when it is checked out next to this app (the monorepo); on their own they are skipped.
   group('agrees with the website', () {
     final sql = File('../bottles-up-website-main/supabase/migrations/20261013100000_organizer_events.sql');
+    // The save function was redefined for the event page's content: its field list is read from there once the website has it.
+    final newest = File('../bottles-up-website-main/supabase/migrations/20261209100000_event_content_guest_list.sql');
     final ts = File('../bottles-up-website-main/src/lib/organizerEvents.ts');
     const why = 'the website repo (with its organizer events branch) is not checked out next to this app';
     final present = sql.existsSync() && ts.existsSync();
 
     List<String> allowedKeys() {
-      final list = RegExp(r'org_event_only_keys\(p_details,\s*array\[([^\]]*)\]\)').firstMatch(sql.readAsStringSync())?.group(1) ?? '';
+      final list = RegExp(r'org_event_only_keys\(p_details,\s*array\[([^\]]*)\]\)').firstMatch((newest.existsSync() ? newest : sql).readAsStringSync())?.group(1) ?? '';
       return [for (final m in RegExp(r"'(\w+)'").allMatches(list)) m.group(1)!];
     }
 
@@ -234,7 +236,8 @@ void main() {
     }, skip: present ? false : why);
 
     test('every field the form sends is one the database accepts, and every field the database accepts is sent', () {
-      final sent = eventPayload(good()).keys.toList();
+      // Every field, the content ones included (a server that has them is sent them even when empty).
+      final sent = eventPayload(good(), sendEmptyContent: newest.existsSync()).keys.toList();
       final allowed = allowedKeys();
       expect(allowed, containsAll(sent));
       expect(allowed.where((k) => !sent.contains(k)).toSet(), isEmpty);
@@ -284,7 +287,7 @@ void main() {
 
     test('an organizer cannot publish: the database field list has no status, business or slug', () {
       final list = allowedKeys();
-      for (final forbidden in ['status', 'org_id', 'slug', 'organizer_name', 'organizer_verified', 'venue_id']) {
+      for (final forbidden in ['status', 'org_id', 'slug', 'organizer_name', 'organizer_verified', 'venue_id', 'guest_list_enabled']) {
         expect(list, isNot(contains(forbidden)), reason: forbidden);
       }
     }, skip: present ? false : why);

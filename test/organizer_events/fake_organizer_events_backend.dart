@@ -21,7 +21,12 @@ class FakeOrganizerEventsBackend {
   Future<void>? hold;
   int _next = 1;
 
-  static const allowed = {'title', 'description', 'venue_name', 'address', 'start_date', 'end_date', 'category', 'capacity', 'cover_image_url'};
+  static const basics = {'title', 'description', 'venue_name', 'address', 'start_date', 'end_date', 'category', 'capacity', 'cover_image_url'};
+  static const contentFields = {'itinerary', 'good_to_know', 'house_rules', 'gallery'};
+
+  /// Whether this server has been given the event content migration. Without it, as the real one, it refuses those names and its list
+  /// has no content columns.
+  bool hasContent = true;
 
   OrganizerEventsService get service => OrganizerEventsService(rpc: call);
 
@@ -49,11 +54,23 @@ class FakeOrganizerEventsBackend {
             },
         ];
       case 'list_org_events':
-        return [for (final e in events) Map<String, dynamic>.from(e)];
+        return [
+          for (final e in events)
+            {
+              if (hasContent) ...{'gallery': <String>[], 'good_to_know': <String>[], 'house_rules': <String>[], 'itinerary': <Object>[], 'guest_list_enabled': false},
+              ...e,
+            },
+        ];
+      case 'set_org_event_guest_list':
+        if (!hasContent) throw StateError('function set_org_event_guest_list does not exist');
+        final at = events.indexWhere((e) => e['event_id'] == p['p_event']);
+        if (at < 0) throw refuse('event not found');
+        events[at] = {...events[at], 'guest_list_enabled': p['p_on']};
+        return p['p_on'];
       case 'save_org_event':
         final details = p['p_details'] as Map<String, dynamic>;
         for (final k in details.keys) {
-          if (!allowed.contains(k)) throw refuse('unknown field: $k');
+          if (!basics.contains(k) && !(hasContent && contentFields.contains(k))) throw refuse('unknown field: $k');
         }
         final id = p['p_event'] as String?;
         if (id == null) {

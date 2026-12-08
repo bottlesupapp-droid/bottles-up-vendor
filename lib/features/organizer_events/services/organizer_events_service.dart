@@ -101,6 +101,12 @@ class OrganizerEventsService {
         throw const OrganizerEventsActionException('The event could not be saved. Try again.');
       }, 'This could not be saved. Check your connection and try again.');
 
+  /// "Who's going" for one event, drafts and published alike.
+  Future<void> setGuestList(String orgId, String eventId, bool on) => _act(
+        () async => await _rpc('set_org_event_guest_list', params: {'p_org': orgId, 'p_event': eventId, 'p_on': on}),
+        'This could not be changed. Check your connection and try again.',
+      );
+
   Future<void> remove(String orgId, String eventId) => _act(
         () async => await _rpc('remove_org_event', params: {'p_org': orgId, 'p_event': eventId}),
         'This could not be removed. Try again.',
@@ -118,11 +124,11 @@ class SubmitResult {
 
 /// The form's Save: every problem is said before anything is sent; a refusal from the database comes back as a sentence for the form
 /// to show (so nothing typed is lost); nothing else ever throws at the screen.
-Future<SubmitResult> submitEventForm(EventForm form, String orgId, String? eventId, OrganizerEventsService service) async {
+Future<SubmitResult> submitEventForm(EventForm form, String orgId, String? eventId, OrganizerEventsService service, {bool sendEmptyContent = false}) async {
   final problems = validateEventForm(form);
   if (problems.isNotEmpty) return SubmitResult(ok: false, problems: problems);
   try {
-    await service.save(orgId, eventId, eventPayload(form));
+    await service.save(orgId, eventId, eventPayload(form, sendEmptyContent: sendEmptyContent));
     return const SubmitResult(ok: true);
   } on OrganizerEventsActionException catch (e) {
     return SubmitResult(ok: false, problems: [e.message]);
