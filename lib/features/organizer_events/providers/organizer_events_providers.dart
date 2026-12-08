@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../logic/event_states.dart';
 import '../logic/organizer_events_rules.dart';
+import '../logic/private_address_rules.dart';
 import '../services/organizer_events_service.dart';
 
 final organizerEventsServiceProvider = Provider<OrganizerEventsService>((ref) => OrganizerEventsService());
@@ -13,3 +14,7 @@ final organizerEventsProvider =
 /// Where each event stands and what blocks publishing it. Kept apart from the events themselves so the list still shows if this cannot be read.
 final organizerEventStatesProvider =
     FutureProvider.autoDispose.family<Map<String, EventStateInfo>, String>((ref, orgId) async => statesByEvent(await ref.watch(organizerEventsServiceProvider).states(orgId)));
+
+/// The private addresses, by event id.
+final organizerPrivatePlacesProvider =
+    FutureProvider.autoDispose.family<Map<String, PrivatePlace>, String>((ref, orgId) => ref.watch(organizerEventsServiceProvider).privatePlaces(orgId));

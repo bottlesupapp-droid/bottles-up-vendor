@@ -4,6 +4,7 @@ import '../../owner/services/db_errors.dart';
 import '../../workspace/services/workspace_service.dart' show RpcCaller;
 import '../logic/event_states.dart';
 import '../logic/organizer_events_rules.dart';
+import '../logic/private_address_rules.dart';
 
 /// Loading the events failed. Carries what the screen needs to say, not a stack trace.
 class OrganizerEventsLoadException implements Exception {
@@ -105,6 +106,21 @@ class OrganizerEventsService {
   Future<void> setGuestList(String orgId, String eventId, bool on) => _act(
         () async => await _rpc('set_org_event_guest_list', params: {'p_org': orgId, 'p_event': eventId, 'p_on': on}),
         'This could not be changed. Check your connection and try again.',
+      );
+
+  /// The private addresses of this business's events, by event id. Kept apart from the events: a server without them still lists the events.
+  Future<Map<String, PrivatePlace>> privatePlaces(String orgId) async {
+    try {
+      return parsePrivatePlaces(await _rpc('list_org_event_locations', params: {'p_org': orgId}));
+    } catch (error) {
+      throw OrganizerEventsLoadException(unavailable: isMissingFunction(error), accessEnded: isNoAccess(error));
+    }
+  }
+
+  /// Drafts only. [params] is what [privateAddressParams] built.
+  Future<void> setPrivateAddress(String orgId, String eventId, Map<String, dynamic> params) => _act(
+        () async => await _rpc('set_org_event_location', params: {'p_org': orgId, 'p_event': eventId, ...params}),
+        'This could not be saved. Check your connection and try again.',
       );
 
   Future<void> remove(String orgId, String eventId) => _act(
