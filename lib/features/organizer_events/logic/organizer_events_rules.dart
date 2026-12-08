@@ -13,6 +13,7 @@
 
 import 'package:intl/intl.dart';
 import '../../owner/logic/owner_rules.dart' show defaultSiteUrl;
+import 'event_content_rules.dart';
 
 class EventLimits {
   const EventLimits._();
@@ -55,6 +56,9 @@ class OrgEvent {
     this.coverImageUrl,
     this.ticketTierCount = 0,
     this.rawStatus = '',
+    this.content = const EventContent(),
+    this.hasContent = false,
+    this.guestList = false,
   });
 
   final String eventId;
@@ -72,6 +76,15 @@ class OrgEvent {
 
   /// The status exactly as the database said it ('' when the event was built without one).
   final String rawStatus;
+
+  /// "Your night", house rules and the rest.
+  final EventContent content;
+
+  /// The server sent the content columns, so it takes them (and the "Who's going" switch).
+  final bool hasContent;
+
+  /// "Who's going" is on for this event.
+  final bool guestList;
 
   bool get isDraft => status == OrgEventStatus.draft;
 
@@ -105,6 +118,9 @@ OrgEvent? parseOrgEvent(Map<String, dynamic> r) {
     status: r['status'] == 'draft' ? OrgEventStatus.draft : OrgEventStatus.published,
     ticketTierCount: _int(r['ticket_tier_count']) ?? 0,
     rawStatus: r['status'] is String ? r['status'] as String : '',
+    content: parseEventContent(r),
+    hasContent: r.containsKey('house_rules'),
+    guestList: r['guest_list_enabled'] == true,
   );
 }
 
@@ -127,6 +143,7 @@ class EventForm {
     this.category = '',
     this.capacity = '',
     this.coverImageUrl = '',
+    this.content = const EventContent(),
   });
 
   final String title;
@@ -138,6 +155,7 @@ class EventForm {
   final String category;
   final String capacity;
   final String coverImageUrl;
+  final EventContent content;
 }
 
 EventForm eventFormFrom(OrgEvent e) => EventForm(
@@ -150,6 +168,7 @@ EventForm eventFormFrom(OrgEvent e) => EventForm(
       category: e.category ?? '',
       capacity: e.capacity == null ? '' : '${e.capacity}',
       coverImageUrl: e.coverImageUrl ?? '',
+      content: e.content,
     );
 
 /// Plain-language problems with the form; an empty list means it can be sent.
@@ -189,13 +208,14 @@ List<String> validateEventForm(EventForm f) {
     final c = RegExp(r'^\d{1,9}$').hasMatch(f.capacity.trim()) ? int.parse(f.capacity.trim()) : null;
     if (c == null || c > EventLimits.capacityMax) p.add('Capacity must be a whole number from 0 to ${EventLimits.capacityMax}, or left empty.');
   }
+  p.addAll(validateEventContent(f.content));
   return p;
 }
 
 /// What is sent: every field the form shows (the cover photo is one of them), and nothing it does not. In particular never a status, a
 /// business or a slug. Times go as UTC instants, which carry their time zone (the database refuses one without,
 /// because it would guess). Only call this when [validateEventForm] returned nothing.
-Map<String, dynamic> eventPayload(EventForm f) {
+Map<String, dynamic> eventPayload(EventForm f, {bool sendEmptyContent = false}) {
   String? opt(String s) => s.trim().isEmpty ? null : s.trim();
   return {
     'title': f.title.trim(),
@@ -207,6 +227,7 @@ Map<String, dynamic> eventPayload(EventForm f) {
     'category': opt(f.category),
     'capacity': f.capacity.trim().isEmpty ? null : int.parse(f.capacity.trim()),
     'cover_image_url': opt(f.coverImageUrl),
+    ...contentPayload(f.content, sendEmpty: sendEmptyContent),
   };
 }
 

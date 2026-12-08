@@ -103,6 +103,17 @@ class _OrganizerEventsScreenState extends ConsumerState<OrganizerEventsScreen> {
     }
   }
 
+  Future<void> _setGuestList(OrgEvent e, bool on) async {
+    try {
+      await ref.read(organizerEventsServiceProvider).setGuestList(_orgId, e.eventId, on);
+      if (!mounted) return;
+      ref.invalidate(organizerEventsProvider(_orgId));
+      _say(on ? "Who's going is on for ${e.title}." : "Who's going is off for ${e.title}.");
+    } on OrganizerEventsActionException catch (ex) {
+      if (mounted) _say(ex.message);
+    }
+  }
+
   Widget _heading(BuildContext context, String text) =>
       Padding(padding: const EdgeInsets.only(top: BuSpace.l, bottom: BuSpace.s), child: BuEyebrow(text));
 
@@ -173,7 +184,17 @@ class _OrganizerEventsScreenState extends ConsumerState<OrganizerEventsScreen> {
             for (final (title, group) in [('Drafts', g.drafts), ('Upcoming', g.upcoming), ('Past', g.past)])
               if (group.isNotEmpty) ...[
                 _heading(context, title),
-                for (final e in group) EventCard(event: e, info: infos[e.eventId], onBlockerAction: _openBlocker, onEdit: () => _openForm(e), onRemove: () => _remove(e), onTickets: () => _openTickets(e), onCopyLink: () => _copyLink(e)),
+                for (final e in group)
+                  EventCard(
+                    event: e,
+                    info: infos[e.eventId],
+                    onBlockerAction: _openBlocker,
+                    onEdit: () => _openForm(e),
+                    onRemove: () => _remove(e),
+                    onTickets: () => _openTickets(e),
+                    onCopyLink: () => _copyLink(e),
+                    onGuestList: e.hasContent && !hasEnded(e, widget.clock()) ? (on) => _setGuestList(e, on) : null,
+                  ),
               ],
           ],
         );
