@@ -15,7 +15,7 @@ import '../widgets/event_content_fields.dart';
 /// Create or change a draft. Pops true once it is saved. Each problem is said before anything is sent; a refusal from the database
 /// is shown here, in the form, so nothing typed is lost. The cover photo is uploaded as soon as it is chosen and saved with the draft.
 class EventFormScreen extends ConsumerStatefulWidget {
-  const EventFormScreen({super.key, required this.orgId, this.event, this.pickDateTime = pickDateAndTime, this.clock = DateTime.now});
+  const EventFormScreen({super.key, required this.orgId, this.event, this.pickDateTime = pickDateAndTime, this.clock = DateTime.now, this.privateAddress = false});
 
   final String orgId;
 
@@ -23,6 +23,9 @@ class EventFormScreen extends ConsumerStatefulWidget {
   final OrgEvent? event;
   final DateTimePicker pickDateTime;
   final DateTime Function() clock;
+
+  /// The draft's address is private: it is changed on its own screen, and the form shows no address box.
+  final bool privateAddress;
 
   @override
   ConsumerState<EventFormScreen> createState() => _EventFormScreenState();
@@ -118,7 +121,13 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
           field(const Key('field-title'), _title, 'Title', hint: 'Rooftop Sessions', maxLength: EventLimits.title + 20),
           field(const Key('field-description'), _description, 'Description', hint: 'What guests can expect', lines: 4),
           field(const Key('field-venue'), _venue, 'Venue or place name', hint: 'The Roof', maxLength: EventLimits.venueName + 20),
-          field(const Key('field-address'), _address, 'Address (optional)', hint: '1 King St W, Toronto'),
+          if (widget.privateAddress)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text('The address is private. Change it with Private address on the event.', key: const Key('address-is-private'), style: theme.textTheme.bodySmall),
+            )
+          else
+            field(const Key('field-address'), _address, 'Address (optional)', hint: '1 King St W, Toronto'),
           Text('Starts', style: theme.textTheme.titleSmall),
           const SizedBox(height: 6),
           OutlinedButton(key: const Key('pick-start'), onPressed: () => _pick(true), child: Text(_when(_starts, 'Choose when it starts'))),

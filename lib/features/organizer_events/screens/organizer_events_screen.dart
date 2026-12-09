@@ -13,11 +13,13 @@ import '../../owner/widgets/setup_common.dart' show confirmRemove;
 import '../../workspace/models/workspace.dart';
 import '../logic/event_states.dart';
 import '../logic/organizer_events_rules.dart';
+import '../logic/private_address_rules.dart';
 import '../providers/organizer_events_providers.dart';
 import '../services/organizer_events_service.dart';
 import '../widgets/event_card.dart';
 import 'event_form_screen.dart';
 import 'event_tickets_screen.dart';
+import 'private_address_screen.dart';
 
 /// Home and Events (organizer): the business's events, with a way to create one, change or remove a draft, and a plain "contact
 /// BottlesUp" on a published one. The database decides what this person may do; nothing here grants access. Drafts stay private
@@ -42,12 +44,19 @@ class _OrganizerEventsScreenState extends ConsumerState<OrganizerEventsScreen> {
     final saved = await Navigator.of(context, rootNavigator: true).push<bool>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => EventFormScreen(orgId: _orgId, event: event, pickDateTime: widget.pickDateTime, clock: widget.clock),
+        builder: (_) => EventFormScreen(
+          orgId: _orgId,
+          event: event,
+          pickDateTime: widget.pickDateTime,
+          clock: widget.clock,
+          privateAddress: event != null && (ref.read(organizerPrivatePlacesProvider(_orgId)).valueOrNull?.containsKey(event.eventId) ?? false),
+        ),
       ),
     );
     if (saved != true || !mounted) return;
     ref.invalidate(organizerEventsProvider(_orgId));
     ref.invalidate(organizerEventStatesProvider(_orgId));
+    ref.invalidate(organizerPrivatePlacesProvider(_orgId));
     _say(event == null ? 'Draft created. It stays private until the BottlesUp team publishes it.' : 'Draft saved.');
   }
 
@@ -103,6 +112,20 @@ class _OrganizerEventsScreenState extends ConsumerState<OrganizerEventsScreen> {
     }
   }
 
+  Future<void> _openPrivateAddress(OrgEvent e, PrivatePlace? place) async {
+    final saved = await Navigator.of(context, rootNavigator: true).push<bool>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => PrivateAddressScreen(orgId: _orgId, event: e, place: place, pickDateTime: widget.pickDateTime),
+      ),
+    );
+    if (saved != true || !mounted) return;
+    // The event too: making it private clears its public address.
+    ref.invalidate(organizerEventsProvider(_orgId));
+    ref.invalidate(organizerPrivatePlacesProvider(_orgId));
+    _say('Saved.');
+  }
+
   Future<void> _setGuestList(OrgEvent e, bool on) async {
     try {
       await ref.read(organizerEventsServiceProvider).setGuestList(_orgId, e.eventId, on);
@@ -123,6 +146,10 @@ class _OrganizerEventsScreenState extends ConsumerState<OrganizerEventsScreen> {
     final events = ref.watch(organizerEventsProvider(_orgId));
     final states = ref.watch(organizerEventStatesProvider(_orgId));
     final infos = states.valueOrNull ?? const <String, EventStateInfo>{};
+    final placesAsync = ref.watch(organizerPrivatePlacesProvider(_orgId));
+    // Null while loading or on a server without private addresses: nothing about them is offered.
+    final places = placesAsync.hasError ? null : placesAsync.valueOrNull;
+    final placesError = placesAsync.error;
     return events.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, _) {
@@ -174,6 +201,16 @@ class _OrganizerEventsScreenState extends ConsumerState<OrganizerEventsScreen> {
                   ],
                 ),
               ),
+            if (placesError is OrganizerEventsLoadException && !placesError.unavailable && list.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  children: [
+                    Expanded(child: Text('Private addresses could not be loaded.', key: const Key('places-error'), style: theme.textTheme.bodySmall)),
+                    TextButton(key: const Key('places-retry'), onPressed: () => ref.invalidate(organizerPrivatePlacesProvider(_orgId)), child: const Text('Try again')),
+                  ],
+                ),
+              ),
             if (list.isEmpty)
               BuCard(
                 key: const Key('no-events'),
@@ -194,6 +231,8 @@ class _OrganizerEventsScreenState extends ConsumerState<OrganizerEventsScreen> {
                     onTickets: () => _openTickets(e),
                     onCopyLink: () => _copyLink(e),
                     onGuestList: e.hasContent && !hasEnded(e, widget.clock()) ? (on) => _setGuestList(e, on) : null,
+                    place: places?[e.eventId],
+                    onPrivateAddress: places != null && e.isDraft ? () => _openPrivateAddress(e, places[e.eventId]) : null,
                   ),
               ],
           ],
