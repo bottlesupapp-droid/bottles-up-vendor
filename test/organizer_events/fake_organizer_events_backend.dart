@@ -28,6 +28,10 @@ class FakeOrganizerEventsBackend {
   /// has no content columns.
   bool hasContent = true;
 
+  /// Whether this server has been given private addresses. Rows are what list_org_event_locations answers.
+  bool hasPrivate = true;
+  final List<Map<String, dynamic>> places = [];
+
   OrganizerEventsService get service => OrganizerEventsService(rpc: call);
 
   Future<dynamic> call(String function, {Map<String, dynamic>? params}) async {
@@ -67,6 +71,19 @@ class FakeOrganizerEventsBackend {
         if (at < 0) throw refuse('event not found');
         events[at] = {...events[at], 'guest_list_enabled': p['p_on']};
         return p['p_on'];
+      case 'list_org_event_locations':
+        if (!hasPrivate) throw const PostgrestException(message: 'Could not find the function public.list_org_event_locations', code: 'PGRST202');
+        return [...places];
+      case 'set_org_event_location':
+        final at = events.indexWhere((e) => e['event_id'] == p['p_event']);
+        if (at < 0) throw refuse('event not found');
+        if (events[at]['status'] != 'draft') throw refuse('this event is published, so only BottlesUp can change it');
+        places.removeWhere((r) => r['event_id'] == p['p_event']);
+        if (p['p_private'] == true) {
+          events[at] = {...events[at], 'address': null};
+          places.add({'event_id': p['p_event'], 'address': p['p_address'], 'reveal_hours_before': p['p_hours'], 'reveal_at': p['p_reveal_at'], 'shows_at': p['p_reveal_at']});
+        }
+        return p['p_private'];
       case 'save_org_event':
         final details = p['p_details'] as Map<String, dynamic>;
         for (final k in details.keys) {

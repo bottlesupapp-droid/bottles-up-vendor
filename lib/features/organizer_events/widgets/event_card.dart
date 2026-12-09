@@ -7,10 +7,11 @@ import '../../owner/widgets/photo_field.dart';
 import '../../server_desk/widgets/desk_chip.dart';
 import '../logic/event_states.dart';
 import '../logic/organizer_events_rules.dart';
+import '../logic/private_address_rules.dart';
 
 /// One event: what a guest would see (title, when, where, capacity), its state, and, for a draft only, Edit and Remove.
 class EventCard extends StatelessWidget {
-  const EventCard({super.key, required this.event, required this.onEdit, required this.onRemove, this.info, this.onBlockerAction, this.onCopyLink, this.onGuestList});
+  const EventCard({super.key, required this.event, required this.onEdit, required this.onRemove, this.info, this.onBlockerAction, this.onCopyLink, this.onGuestList, this.place, this.onPrivateAddress});
 
   final OrgEvent event;
   final VoidCallback onEdit;
@@ -21,6 +22,12 @@ class EventCard extends StatelessWidget {
 
   /// Turns "Who's going" on or off. Null when it is not offered (a past event, or a server that does not have it).
   final ValueChanged<bool>? onGuestList;
+
+  /// The event's private address, when it has one.
+  final PrivatePlace? place;
+
+  /// Opens the private address screen. Null when it is not offered (a published event, or a server that does not have it).
+  final VoidCallback? onPrivateAddress;
 
   /// Where the event stands and what blocks publishing it, when the database could say. Without it the card shows the plain status.
   final EventStateInfo? info;
@@ -75,6 +82,16 @@ class EventCard extends StatelessWidget {
                 child: TextButton(key: Key('blocker-action-${event.eventId}'), onPressed: () => onBlockerAction!(action.action), child: Text(action.label)),
               ),
           ],
+          if (onPrivateAddress != null || place != null)
+            ListTile(
+              key: Key('private-${event.eventId}'),
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(place == null ? Ionicons.lock_open_outline : Ionicons.lock_closed_outline, size: 20),
+              title: const Text('Private address'),
+              subtitle: Text(place == null ? 'Off' : '${place!.address}\n${privatePlaceSummary(place!)}', key: Key('private-line-${event.eventId}')),
+              trailing: onPrivateAddress == null ? null : const Icon(Ionicons.chevron_forward, size: 18),
+              onTap: onPrivateAddress,
+            ),
           if (onGuestList != null)
             SwitchListTile(
               key: Key('guest-list-${event.eventId}'),
