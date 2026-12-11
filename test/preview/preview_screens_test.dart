@@ -215,7 +215,7 @@ void main() {
       expect(find.text('#3'), findsOneWidget);
       await tapTab(tester, 'Share');
       expect(find.text('ALEX20'), findsOneWidget);
-      expect(find.text('bottlesup.com/e/neon-garden?ref=ALEX20'), findsOneWidget);
+      expect(find.text('bottlesupapp.com/e/neon-garden?ref=ALEX20'), findsOneWidget);
       expect(find.byType(PvQr), findsOneWidget);
       await tapTab(tester, 'Earnings');
       await tapText(tester, 'Pending');

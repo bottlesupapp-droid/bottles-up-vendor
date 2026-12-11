@@ -125,7 +125,7 @@ class TermsOfServiceScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Contact our legal team at legal@bottlesup.com',
+                    'Contact our legal team at legal@bottlesupapp.com',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),

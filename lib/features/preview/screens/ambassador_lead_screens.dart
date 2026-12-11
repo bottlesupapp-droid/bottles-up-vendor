@@ -11,7 +11,7 @@ import 'app_wide_screens.dart';
 /// Ambassador (shares an organizer's events and earns commission on the tickets sold with their link) and Event Lead (leads the ambassadors of
 /// an event). Sample screens (see `preview_config.dart`); the layout follows the prototype's `Roles.tsx`.
 
-const _link = 'bottlesup.com/e/neon-garden?ref=ALEX20';
+const _link = 'bottlesupapp.com/e/neon-garden?ref=ALEX20';
 
 PvTab _tab(String label, IconData icon, IconData active, WidgetBuilder b) => PvTab(label: label, icon: icon, activeIcon: active, builder: b);
 
