@@ -104,6 +104,12 @@ void main() {
     }
   });
 
+  test('the Terms point to an address on BottlesUp\'s own domain, not to bottlesup.com (somebody else\'s, registered in 1998)', () {
+    final text = File('lib/features/profile/screens/terms_of_service_screen.dart').readAsStringSync();
+    expect(text, contains('legal@bottlesupapp.com'));
+    expect(text, isNot(contains('@bottlesup.com')));
+  });
+
   group('the screens', () {
     late List<Uri> opened;
     late bool canOpen;
